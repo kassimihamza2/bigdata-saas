@@ -1,0 +1,6 @@
+data/*.jsonl
+jars/
+part3_sortie.txt
+jars/
+__pycache__/
+part3_sortie.txt
