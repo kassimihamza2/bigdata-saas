@@ -1,6 +1,31 @@
-data/*.jsonl
-jars/
-part3_sortie.txt
-jars/
+﻿# Python
 __pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Donnees generees
+data/*.jsonl
+
+# Dependances locales
+jars/
+
+# Spark et Derby
+metastore_db/
+derby.log
+hs_err_pid*.log
+spark-warehouse/
+
+# Logs
+*.log
+part4_logs.txt
 part3_sortie.txt
+
+# Checkpoints streaming
+**/checkpoints/
+
+# Fichiers locaux sensibles
+.env
+.env.*
+
+# Sauvegardes
+src/part5_pipeline_backup.py

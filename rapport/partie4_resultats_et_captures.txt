@@ -1,0 +1,238 @@
+PROJET BIG DATA SaaS - EMSI
+PARTIE 4 : STRUCTURED STREAMING DEPUIS KAFKA
+Fichier de suivi des résultats et préparation du rapport
+
+Projet : bigdata-saas
+Fichier de code : src/part4_streaming.py
+Date : 09/12/2026
+
+============================================================
+3.4.1 OBJECTIF
+============================================================
+
+Objectif :
+Passer du traitement batch au traitement en temps réel avec Kafka et Spark Structured Streaming.
+
+Commande demandée par le professeur :
+python .\src\producer.py --mode kafka --rate 20
+
+Résultat observé :
+Le producteur Kafka a été lancé en mode kafka. Il envoie des événements vers le topic "orders".
+Spark a reçu les événements et les a traités dans plusieurs micro-batches.
+Le producteur a ensuite été arrêté manuellement avec Ctrl+C. Cette interruption volontaire n'est pas une erreur.
+
+À compléter si nécessaire :
+- Heure/durée du test : ........................................
+- Capture associée : captures/partie4_02_flux_brut.png
+
+============================================================
+3.4.2 MISE EN PLACE TECHNIQUE
+============================================================
+
+1. Lire le topic orders avec spark.readStream.format("kafka")
+
+Implémentation :
+Le code utilise spark.readStream.format("kafka"), avec le serveur kafka:9092 et le topic orders.
+Le paramètre startingOffsets est réglé sur latest.
+
+Résultat :
+Des événements du topic orders ont été reçus par Spark.
+État : VALIDÉ.
+
+2. Convertir la colonne value en colonnes typées avec from_json et le schéma de la Partie 3
+
+Implémentation :
+La colonne value est convertie en chaîne raw_json, puis from_json(raw_json, orders_schema) applique le schéma explicite de la Partie 3.
+La colonne event_time est ensuite convertie en timestamp avec to_timestamp.
+
+Champs du schéma :
+order_id, restaurant_id, customer_id, city, status, amount_mad,
+items_count, distance_km, courier_id, event_time.
+
+État :
+Présent dans le code. Vérifier/conserver une sortie montrant les colonnes structurées si le professeur demande une preuve visuelle.
+Capture éventuelle : captures/partie4_03_donnees_parsees.png
+
+3. Afficher le flux brut dans un sink console (outputMode("append"))
+
+Implémentation :
+raw_records est envoyé vers un sink console avec outputMode("append").
+Le trigger de cette requête est de 5 secondes.
+
+Résultat :
+Les événements Kafka apparaissent dans la console au fil des micro-batches.
+État : VALIDÉ lors du test précédent.
+Capture : captures/partie4_02_flux_brut.png
+
+4. Écrire en parallèle le flux brut (JSON) dans lake/bronze/orders_raw/ avec un checkpoint dédié
+
+Implémentation :
+Le flux raw_records est écrit au format JSON dans :
+s3a://lake/bronze/orders_raw/
+
+Checkpoint dédié :
+s3a://lake/bronze/checkpoints/part4_bronze/
+
+Résultat :
+Des fichiers part-....json et des métadonnées Spark ont été observés dans MinIO.
+Le contenu d'un fichier a été lu. Il contient notamment raw_json, kafka_timestamp, partition et offset.
+État : VALIDÉ.
+Captures :
+- captures/partie4_05_bronze_minio.png
+- captures/partie4_06_contenu_json.png
+
+Remarque :
+raw_json contient le JSON de l'événement sous forme de chaîne. Les métadonnées Kafka sont enregistrées à côté.
+
+5. Calculer le nombre de commandes par ville et par statut, affiché en console en outputMode("complete")
+
+Implémentation :
+Le code effectue groupBy("city", "status").count(), puis écrit le résultat dans la console avec outputMode("complete").
+
+Résultat :
+Les agrégations par ville et statut ont été observées dans la console.
+État : VALIDÉ lors du test précédent.
+Capture : captures/partie4_03_agregation.png
+
+Remarque technique à garder :
+Le code compte les événements par ville et statut. Une même commande pouvant produire plusieurs événements de statuts différents, ce comptage correspond aux événements reçus pour chaque statut, pas nécessairement au nombre de commandes uniques.
+
+6. Ajouter un watermark de 10 minutes sur event_time et expliquer un événement arrivant avec 15 minutes de retard
+
+Implémentation :
+Le code applique :
+withWatermark("event_time", "10 minutes")
+
+Il regroupe ensuite les événements par fenêtres de 10 minutes, ville et statut.
+
+Explication :
+Le watermark permet à Spark de gérer les événements qui arrivent tardivement. Il est calculé à partir du temps événementiel maximal observé, avec une tolérance de 10 minutes.
+Un événement dont event_time est antérieur au watermark courant peut être considéré comme trop tardif et ne plus être pris en compte dans l'agrégation par fenêtre en mode append.
+
+IMPORTANT :
+Un retard de 15 minutes par rapport à l'heure d'arrivée ne suffit pas, à lui seul, à prouver qu'un événement sera ignoré. Il faut comparer son event_time au watermark courant affiché par Spark.
+
+Exemple réel tiré des logs :
+À COMPLÉTER APRÈS LE TEST. Ne pas inventer de timestamp ou de log.
+- event_time de l'événement : ................................
+- watermark observé : ........................................
+- résultat observé dans l'agrégation : ........................
+- capture : captures/partie4_04_watermark.png
+
+7. Explications théoriques demandées dans le rapport
+
+A. Modèle source -> transformation -> sink (table infinie)
+
+Source :
+Kafka fournit continuellement les événements du topic orders.
+
+Transformation :
+Spark Structured Streaming lit les événements, extrait le JSON, applique le schéma, convertit event_time et effectue les agrégations demandées.
+
+Sink :
+Les résultats sont envoyés vers la console ou enregistrés dans MinIO, dans la couche Bronze.
+
+Table infinie :
+Le flux peut être considéré comme une table qui reçoit continuellement de nouvelles lignes. Spark traite les nouvelles données au fur et à mesure de leur arrivée.
+
+B. Micro-batch et traitement continu
+
+Micro-batch :
+Spark collecte les événements pendant un petit intervalle, puis traite chaque lot. Dans ce projet, le code utilise trigger(processingTime="5 seconds") ou trigger(processingTime="10 seconds") selon la requête.
+
+Traitement continu :
+Le mode continuous vise un traitement avec une latence plus faible, sans attendre le fonctionnement classique par micro-batches. Il possède des contraintes de compatibilité et n'est pas utilisé dans notre implémentation.
+
+C. Les trois modes de sortie
+
+Append :
+Écrit uniquement les nouvelles lignes ajoutées au résultat depuis le dernier déclenchement.
+
+Update :
+Écrit uniquement les lignes du résultat qui ont été modifiées depuis le dernier déclenchement.
+
+Complete :
+Réécrit l'ensemble du résultat agrégé à chaque déclenchement.
+
+Dans notre code :
+- Flux brut console : append.
+- Écriture Bronze : append.
+- Agrégation ville/statut : complete.
+- Agrégation par fenêtres avec watermark : append.
+
+============================================================
+3.4.3 RÉSULTAT ATTENDU - CAPTURES
+============================================================
+
+CAPTURE 4.1 - Flux brut et plusieurs micro-batches
+Où la prendre :
+Dans le terminal PowerShell où la commande spark-submit exécute src/part4_streaming.py.
+Ce qu'il faut montrer :
+Plusieurs blocs de sortie console successifs (Batch: 0, Batch: 1, etc.) avec les événements bruts et leurs métadonnées Kafka.
+Nom : captures/partie4_02_flux_brut.png
+
+CAPTURE 4.2 - Agrégation par ville et statut
+Où la prendre :
+Dans le même terminal PowerShell Spark.
+Ce qu'il faut montrer :
+La sortie de l'agrégation avec les colonnes city, status et count.
+Nom : captures/partie4_03_agregation.png
+
+CAPTURE 4.3 - Fenêtres temporelles et watermark
+Où la prendre :
+Dans le même terminal PowerShell Spark.
+Ce qu'il faut montrer :
+La sortie contenant window, city, status et count. Si possible, conserver aussi les lignes de progression indiquant le watermark.
+Nom : captures/partie4_04_watermark.png
+
+CAPTURE 4.4 - Fichiers JSON dans Bronze
+Où la prendre :
+Dans le terminal PowerShell, exécuter :
+docker exec -it minio mc ls --recursive local/lake/bronze/orders_raw/
+Ce qu'il faut montrer :
+Plusieurs fichiers part-....json dans le chemin Bronze.
+Nom : captures/partie4_05_bronze_minio.png
+
+CAPTURE 4.5 - Contenu d'un fichier JSON Bronze
+Où la prendre :
+Dans le terminal PowerShell, exécuter une commande mc cat avec le nom réel d'un fichier affiché par mc ls.
+Exemple de commande à adapter :
+docker exec -it minio mc cat local/lake/bronze/orders_raw/NOM_REEL_DU_FICHIER.json
+Ce qu'il faut montrer :
+Des lignes JSON contenant raw_json, kafka_timestamp, partition et offset.
+Nom : captures/partie4_06_contenu_json.png
+
+CAPTURE 4.6 - Interface MinIO (facultative si les captures PowerShell sont claires)
+Où la prendre :
+Dans le navigateur, ouvrir l'interface MinIO, se connecter, puis parcourir le bucket lake > bronze > orders_raw.
+Ce qu'il faut montrer :
+La liste des objets JSON présents dans le dossier.
+
+Conseil de capture Windows :
+Appuyer sur Windows + Shift + S, sélectionner la zone utile, puis enregistrer l'image dans le dossier captures du projet.
+
+============================================================
+ÉTAT GLOBAL DE LA PARTIE 4
+============================================================
+
+Validé lors des tests précédents :
+- Lecture du topic Kafka.
+- Affichage du flux brut dans la console.
+- Écriture des fichiers JSON dans MinIO Bronze.
+- Présence du checkpoint Bronze.
+- Agrégation ville/statut en console.
+- Présence du watermark de 10 minutes dans le code.
+
+À terminer :
+- Conserver les captures d'écran demandées.
+- Obtenir un exemple réel des logs pour expliquer le retard de 15 minutes.
+- Finaliser la rédaction du rapport avec les captures.
+
+============================================================
+PARTIES 5 ET 6
+============================================================
+
+Ajouter ici les consignes exactes du professeur, les commandes exécutées,
+les résultats vérifiés, les explications et les captures de chaque partie.
+
+Ne pas compléter cette section avant d'avoir reçu les consignes exactes.
