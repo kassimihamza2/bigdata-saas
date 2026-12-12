@@ -1,49 +1,55 @@
 # Plateforme Big Data pour un SaaS multi-tenant
 
-**Projet académique :** Écosystème Big Data 2  
-**Établissement :** EMSI – 5ème année  
-**Année universitaire :** 2026–2027
+**Projet académique :** Écosystème Big Data 2 – EMSI  
+**Année universitaire :** 2026–2027  
+**Niveau :** 5ème année – Ingénierie  
+**Technologies :** Apache Spark, Kafka, MinIO, Delta Lake, GraphFrames et GraphX.
 
-## 1. Présentation
+## 1. Présentation du projet
 
-Ce projet consiste à concevoir une plateforme Big Data pour l'analyse des activités d'une application SaaS multi-tenant.
+Ce projet consiste à concevoir une plateforme Big Data permettant de collecter, traiter, stocker et analyser les activités d'une application SaaS multi-tenant.
 
-La solution repose sur Apache Spark, Apache Kafka, MinIO, Delta Lake, GraphFrames et GraphX. Elle permet de réaliser des traitements distribués, d'ingérer des événements en temps réel, de construire un Data Lake et d'analyser les relations entre les différentes entités.
-
-Le projet est organisé en six parties couvrant l'ensemble du cycle de traitement des données.
+La plateforme exploite le traitement distribué avec Apache Spark, l'ingestion des événements en temps réel avec Apache Kafka et le stockage objet avec MinIO. Elle met également en œuvre une architecture de données Bronze, Silver et Gold, ainsi que l'analyse des relations avec GraphFrames et GraphX.
 
 ## 2. Architecture technique
 
-| Composant | Technologie | Utilisation |
+| Composant | Version / technologie | Rôle |
 |---|---|---|
-| Traitement distribué | Apache Spark 3.5.1 | Calcul distribué |
-| Cluster | Spark Standalone | Master et deux Workers |
-| Ingestion | Apache Kafka 3.7.0 | Transport des événements |
-| Stockage objet | MinIO | Data Lake compatible S3 |
-| Formats de stockage | Parquet et Delta Lake | Stockage analytique |
-| Analyse de graphes | GraphFrames et GraphX | Analyse des relations |
-| Environnement de développement | JupyterLab | Exécution des traitements |
-| Visualisation | Streamlit, Plotly et PyVis | Tableau de bord |
+| Apache Spark | 3.5.1 | Traitement distribué |
+| Apache Kafka | 3.7.0 | Ingestion des événements |
+| MinIO | Image Chainguard | Stockage objet S3 |
+| Delta Lake | 3.2.0 (package compatible Spark 3.5) | Tables transactionnelles |
+| GraphFrames | 0.8.4 | Analyse des graphes avec PySpark |
+| GraphX | Spark 3.5.1 | Analyse des graphes avec Scala |
+| Python | Image Python de Spark et environnement local | Développement |
+| Streamlit | 1.68.0 | Tableau de bord |
+| PyVis | 0.3.2 | Visualisation des graphes |
 
-### Architecture du Data Lake
-
-- **Bronze :** conservation des événements bruts.
-- **Silver :** nettoyage, déduplication et enrichissement.
-- **Gold :** stockage des indicateurs analytiques.
-- **Graph Analysis :** stockage des résultats de l'analyse des graphes.
+**Configuration du cluster Spark :**
+- Un Spark Master.
+- Deux Spark Workers.
+- Deux cœurs et 2 Go de mémoire par Worker.
+- Un environnement Jupyter pour exécuter les traitements.
+- Un broker Kafka en mode KRaft.
+- Un service MinIO pour le stockage.
 
 ## 3. Structure du dépôt
 
 ```text
 bigdata-saas/
+│
 ├── dashboard/
 │   └── app.py
+│
 ├── data/
 │   └── restaurants.json
+│
 ├── jupyter/
 │   └── Dockerfile
+│
 ├── rapport/
 │   └── partie4_resultats_et_captures.txt
+│
 ├── src/
 │   ├── common.py
 │   ├── generate_restaurants.py
@@ -56,184 +62,159 @@ bigdata-saas/
 │   ├── part6_graph.py
 │   ├── part6_graphx.scala
 │   └── test_graphframes.py
+│
+├── Partie5.md
 ├── docker-compose.yml
 ├── .gitignore
-├── Partie5.md
 └── README.md
 ```
 
 ## 4. Prérequis
 
-- Docker Desktop et Docker Compose.
+- Docker Desktop avec Docker Compose.
 - Git.
-- Python pour la génération locale des données et le tableau de bord.
-- Ressources suffisantes pour exécuter les services Docker.
+- PowerShell sous Windows.
+- Un accès Internet lors du premier téléchargement des images Docker et des dépendances Maven.
 
-### Versions principales
+Les fichiers JAR Hadoop AWS et AWS SDK sont utilisés pour l'accès à MinIO avec S3A. Ils sont placés dans le dossier local `jars/`, qui n'est pas versionné dans Git.
 
-| Composant | Version |
-|---|---|
-| Apache Spark | 3.5.1 |
-| Apache Kafka | 3.7.0 |
-| Scala | 2.12.18 |
-| Java | OpenJDK 11 |
-| GraphFrames | 0.8.4 |
-| Hadoop AWS | 3.3.4 |
-| Streamlit | 1.68.0 |
-| Pandas | 3.1.2 |
-| PyArrow | 26.0.1 |
-| PyVis | 0.3.2 |
-| Boto3 | 1.44.23 |
+Dépendances utilisées :
+- `hadoop-aws` 3.3.4
+- `aws-java-sdk-bundle` 1.12.262
+- `wildfly-openssl` 1.0.7.Final
 
-Les versions des bibliothèques Python et des dépendances Spark doivent être compatibles avec l'environnement d'exécution utilisé.
+## 5. Démarrage de l'environnement
 
-## 5. Installation et démarrage
-
-Cloner le dépôt :
-
-```powershell
-git clone https://github.com/kassimihamza2/bigdata-saas.git
-cd bigdata-saas
-```
-
-Construire et démarrer l'environnement :
+Depuis la racine du projet :
 
 ```powershell
 docker compose up -d --build
 ```
 
-Vérifier les services :
+Vérifier les conteneurs :
 
 ```powershell
 docker compose ps
 ```
 
-Consulter les journaux :
+Interfaces disponibles :
 
-```powershell
-docker compose logs spark-master
-docker compose logs kafka
-```
-
-### Interfaces
-
-| Service | Adresse |
+| Interface | Adresse |
 |---|---|
 | Spark Master | http://localhost:8080 |
 | Spark Worker 1 | http://localhost:8081 |
 | Spark Worker 2 | http://localhost:8082 |
-| JupyterLab | http://localhost:8888 |
+| Jupyter | http://localhost:8888 |
 | MinIO Console | http://localhost:9001 |
 
-Le topic Kafka `orders` est initialisé automatiquement avec trois partitions.
+Le service `kafka-init` crée automatiquement le topic `orders` avec trois partitions.
 
-Les identifiants MinIO de démonstration sont définis dans `docker-compose.yml`. Ils doivent être sécurisés dans un environnement de production.
+## 6. Exécution des parties
 
-## 6. Génération des données
+Les commandes suivantes sont à exécuter depuis PowerShell, à la racine du projet.
 
-Générer les données des restaurants :
-
-```powershell
-python src/generate_restaurants.py
-```
-
-Générer l'historique des commandes :
+### Partie 1 – Initialisation de Spark
 
 ```powershell
-python src/producer.py --mode file --n 50000
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --py-files /workspace/src/common.py /workspace/src/part1_session.py
 ```
 
-Le générateur produit des événements correspondant au cycle de vie des commandes, avec une simulation de doublons et d'événements retardés.
-
-Pour envoyer des événements vers Kafka :
+### Partie 2 – Traitement avec les RDD
 
 ```powershell
-python src/producer.py --mode kafka --rate 20
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --py-files /workspace/src/common.py /workspace/src/part2_rdd.py
 ```
 
-## 7. Organisation des traitements
+### Partie 3 – DataFrames et Spark SQL
 
-| Partie | Script | Description |
+```powershell
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --py-files /workspace/src/common.py /workspace/src/part3_dataframe.py
+```
+
+### Partie 4 – Spark Structured Streaming et Kafka
+
+Cette partie lit les événements du topic `orders`, les traite avec Spark Structured Streaming et utilise des sorties Console et Bronze.
+
+```powershell
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 --jars /workspace/jars/org.apache.hadoop_hadoop-aws-3.3.4.jar,/workspace/jars/com.amazonaws_aws-java-sdk-bundle-1.12.262.jar --py-files /workspace/src/common.py /workspace/src/part4_streaming.py
+```
+
+### Partie 5 – Pipeline Big Data et Delta Lake
+
+Cette partie met en œuvre l'ingestion Kafka, le nettoyage des données, le stockage Silver en Parquet et les agrégations Gold en Delta Lake.
+
+```powershell
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --packages io.delta:delta-spark_2.12:3.2.0,org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 --jars /workspace/jars/org.apache.hadoop_hadoop-aws-3.3.4.jar,/workspace/jars/com.amazonaws_aws-java-sdk-bundle-1.12.262.jar --conf spark.jars.ivy=/tmp/ivy /workspace/src/part5_pipeline.py
+```
+
+### Partie 6 – Analyse des graphes avec GraphFrames
+
+```powershell
+docker exec -it jupyter /opt/spark/bin/spark-submit --master spark://spark-master:7077 --packages graphframes:graphframes:0.8.4-spark3.5-s_2.12 --jars /workspace/jars/org.apache.hadoop_hadoop-aws-3.3.4.jar,/workspace/jars/com.amazonaws_aws-java-sdk-bundle-1.12.262.jar,/workspace/jars/org.wildfly.openssl_wildfly-openssl-1.0.7.Final.jar /workspace/src/part6_graph.py
+```
+
+### Partie 6 – Analyse des graphes avec GraphX
+
+Le traitement Scala est exécuté avec `spark-shell` :
+
+```powershell
+docker exec -it jupyter /opt/spark/bin/spark-shell --master spark://spark-master:7077 --jars /workspace/jars/org.apache.hadoop_hadoop-aws-3.3.4.jar,/workspace/jars/com.amazonaws_aws-java-sdk-bundle-1.12.262.jar,/workspace/jars/org.wildfly.openssl_wildfly-openssl-1.0.7.Final.jar -i /workspace/src/part6_graphx.scala
+```
+
+**Remarque :** les commandes des parties 4 à 6 utilisent les dépendances Maven et les fichiers JAR locaux indiqués. Le premier lancement peut nécessiter le téléchargement des packages.
+
+## 7. Stockage des données
+
+Les données sont organisées selon l'architecture Medallion :
+
+| Couche | Stockage | Contenu |
 |---|---|---|
-| 1 | `part1_session.py` | Initialisation et configuration Spark |
-| 2 | `part2_rdd.py` | Traitement distribué avec les RDD |
-| 3 | `part3_dataframe.py` | DataFrames, Spark SQL et optimisation |
-| 4 | `part4_streaming.py` | Kafka et Structured Streaming |
-| 5 | `part5_pipeline.py` | Pipeline streaming, MinIO et Delta Lake |
-| 6 | `part6_graph.py` | Analyse avec GraphFrames |
-| 6 | `part6_graphx.scala` | Analyse complémentaire avec GraphX |
+| Bronze | MinIO / JSON | Événements bruts |
+| Silver | MinIO / Parquet | Données nettoyées et structurées |
+| Gold | MinIO / Delta Lake et Parquet | KPI et résultats analytiques |
 
-Les scripts PySpark sont exécutés dans l'environnement Docker/Jupyter configuré pour communiquer avec le cluster Spark.
+Le bucket principal est `lake`.
 
-Les traitements nécessitent les dépendances correspondantes : connecteur Kafka, Hadoop AWS, Delta Lake et GraphFrames. Ces dépendances doivent être disponibles dans l'environnement Spark avant l'exécution des scripts concernés.
+Les résultats des analyses de graphes sont exportés dans :
 
-Le script Scala de la partie 6 utilise GraphX, inclus dans l'installation Spark.
+```text
+lake/gold/graph_analysis/
+```
+
+Les traitements Streaming utilisent des checkpoints afin de conserver les informations nécessaires à la reprise des traitements.
 
 ## 8. Tableau de bord
 
-Le tableau de bord permet de visualiser les données analytiques et les résultats de l'analyse des graphes stockés dans MinIO.
+Le tableau de bord Streamlit permet de consulter les résultats analytiques et les graphes exportés dans MinIO.
 
-Installer les bibliothèques nécessaires :
-
-```powershell
-python -m pip install streamlit boto3 pandas pyarrow pyvis plotly
-```
-
-Lancer l'application :
+Pour lancer le tableau de bord depuis Windows, installer les dépendances :
 
 ```powershell
-streamlit run dashboard/app.py
+py -m pip install streamlit==1.68.0 boto3==1.44.23 pandas==3.1.2 pyarrow==26.0.1 pyvis==0.3.2
 ```
 
-L'accès aux données nécessite une configuration MinIO correspondant à l'environnement Docker.
+Puis exécuter :
 
-## 9. Organisation des données dans MinIO
-
-Les traitements produisent les données dans le bucket `lake` :
-
-```text
-lake/
-├── bronze/
-│   └── orders_raw/
-├── silver/
-│   ├── orders_clean/
-│   ├── kpi_cancellation_10min/
-│   └── kpi_courier_sessions/
-└── gold/
-    ├── kpi_city_10min/
-    └── graph_analysis/
+```powershell
+py -m streamlit run dashboard/app.py
 ```
 
-Les données Silver sont notamment stockées en Parquet. Les indicateurs Gold incluent des données au format Delta Lake.
+## 9. Résultats attendus
 
-Les résultats de l'analyse des graphes comprennent les sommets, les relations, les degrés, les motifs, les composantes connexes, PageRank et les comparaisons GraphFrames/GraphX.
+Le projet permet notamment de :
+- Traiter des événements avec les RDD et les DataFrames.
+- Analyser les données avec Spark SQL.
+- Ingestérer des événements en temps réel avec Kafka.
+- Construire un pipeline Bronze, Silver et Gold.
+- Effectuer des agrégations temporelles avec Structured Streaming.
+- Stocker des données en Parquet et Delta Lake.
+- Analyser les relations entre utilisateurs, rôles et ressources avec GraphFrames et GraphX.
+- Comparer les résultats des analyses de graphes.
+- Visualiser les résultats avec un tableau de bord interactif.
 
-## 10. Documentation et expérimentations
+## 10. Auteurs et contexte académique
 
-Le rapport du projet présente les concepts théoriques et les expérimentations réalisées dans les six parties.
-
-Les vérifications expérimentales comprennent :
-
-- L'état du cluster Spark et de ses Workers.
-- Les DAG et les stages des traitements.
-- Les plans d'exécution avec `explain(True)`.
-- Les micro-batches de Structured Streaming.
-- Les données Bronze, Silver et Gold dans MinIO.
-- L'historique Delta Lake.
-- Les offsets Kafka et la reprise à partir des checkpoints.
-- Les résultats GraphFrames et GraphX.
-- Les exports Parquet et la comparaison des degrés.
-
-## 11. Limites et perspectives
-
-Le modèle multi-tenant de l'analyse des graphes utilise la ville comme séparation simulée des tenants, car les données sources ne contiennent pas d'identifiant de tenant explicite.
-
-Cette hypothèse doit être prise en compte dans l'interprétation des résultats de contrôle inter-tenant.
-
-Une évolution possible consiste à intégrer un véritable identifiant de tenant et à renforcer les mécanismes d'isolation des données.
-
-## 12. Dépôt
-
-**GitHub :** https://github.com/kassimihamza2/bigdata-saas
-
-**Projet :** Écosystème Big Data 2 – EMSI – Année universitaire 2026–2027.
+**Projet académique :** Écosystème Big Data 2  
+**Établissement :** EMSI  
+**Année universitaire :** 2026–2027  
+**Filière :** Intelligence Artificielle et Science des Données
